@@ -1,0 +1,17 @@
+name: Check Pony ports
+on:
+  push:
+    branches: [test-pony-changelog-20261228]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  lint-reminder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          repository: ponylang/release-notes-reminder-bot-action
+          ref: 970317df766c8aa5ba8987adb20eba20f9aa11af
+          persist-credentials: false
+      - run: docker run --rm -v "$PWD:/src" -w /src ghcr.io/ponylang/shared-docker-ci-standard-builder:nightly make lint
