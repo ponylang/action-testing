@@ -1429,6 +1429,24 @@ index 0000000..e473765
 +++ b/VERSION
 @@ -0,0 +1 @@
 +0.3.13
+diff --git a/action.yml b/action.yml
+new file mode 100644
+index 0000000..4249b12
+--- /dev/null
++++ b/action.yml
+@@ -0,0 +1,12 @@
++description: Updates a changelog if certain labels are set
++inputs:
++  GIT_USER_EMAIL:
++    description: Email to associate with commits
++    required: true
++  GIT_USER_NAME:
++    description: Name to associate with commits
++    required: true
++name: Changelog Bot
++runs:
++  image: Dockerfile
++  using: docker
 diff --git a/changelog-bot/_change.pony b/changelog-bot/_change.pony
 new file mode 100644
 index 0000000..866e830
@@ -1524,10 +1542,10 @@ index 0000000..3d1cf18
 +    end
 diff --git a/changelog-bot/_lookup.pony b/changelog-bot/_lookup.pony
 new file mode 100644
-index 0000000..b0d7d36
+index 0000000..60a35c0
 --- /dev/null
 +++ b/changelog-bot/_lookup.pony
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,107 @@
 +use "cli"
 +use "files"
 +use "promises"
@@ -1574,7 +1592,10 @@ index 0000000..b0d7d36
 +        next.next[None](this~_page(misses, failures))
 +      else
 +        if misses < 2 then
-+          _After(_env, "No merged PR yet", 15 * (misses + 1),
++          _After(
++            _env,
++            "No merged PR yet",
++            15 * (misses + 1),
 +            {()(lookup = this) => lookup.start(misses + 1) } val)
 +        elseif _NamesPR(_event.subject) then
 +          _Fail(_env, "The commit names a PR but GitHub found no merged PR.")
@@ -1585,7 +1606,10 @@ index 0000000..b0d7d36
 +    | let err: req.RequestError =>
 +      match _Retry.lookup(err, failures)
 +      | let seconds: U64 =>
-+        _After(_env, "GitHub request failed", seconds,
++        _After(
++          _env,
++          "GitHub request failed",
++          seconds,
 +          {()(lookup = this) => lookup.start(misses, failures + 1) } val)
 +      else
 +        let reason =
@@ -1609,8 +1633,10 @@ index 0000000..b0d7d36
 +    let vars = EnvVars(_env.vars)
 +    let author =
 +      try
-+        git.Signature(vars("INPUT_GIT_USER_NAME")?,
-+          vars("INPUT_GIT_USER_EMAIL")?, Time.now()._1.u64())?
++        git.Signature(
++          vars("INPUT_GIT_USER_NAME")?,
++          vars("INPUT_GIT_USER_EMAIL")?,
++          Time.now()._1.u64())?
 +      else
 +        _Fail(_env, "Supply a valid GIT_USER_NAME and GIT_USER_EMAIL.")
 +        return
@@ -1619,18 +1645,20 @@ index 0000000..b0d7d36
 +      let token = _creds.token as req.GitHubToken
 +      let basic = https.Basic("x-access-token", token())?
 +      let path: String = "/" + _event.owner + "/" + _event.repo + ".git"
-+      let server = https.Server(_creds.auth, "github.com", path
-+        where credentials = basic, roots = _roots)?
++      let server =
++        https.Server(
++          _creds.auth, "github.com", path
++          where credentials = basic, roots = _roots)?
 +      _Writer(_env, server, "refs/heads/" + _event.branch, author, change)
 +    else
 +      _Fail(_env, "Cannot configure Git HTTPS for the repository.")
 +    end
 diff --git a/changelog-bot/_retry.pony b/changelog-bot/_retry.pony
 new file mode 100644
-index 0000000..1b3f756
+index 0000000..dcb34ab
 --- /dev/null
 +++ b/changelog-bot/_retry.pony
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,43 @@
 +use "time"
 +use req = "github_rest_api/request"
 +use git = "git"
@@ -1666,19 +1694,20 @@ index 0000000..1b3f756
 +primitive _After
 +  fun apply(env: Env, reason: String, seconds: U64, run: {()} val) =>
 +    env.out.print(reason + ". Retrying in " + seconds.string() + "s.")
-+    let notify = object iso is TimerNotify
-+      let _run: {()} val = run
-+      fun ref apply(timer: Timer, count: U64): Bool =>
-+        _run()
-+        false
-+    end
++    let notify =
++      object iso is TimerNotify
++        let _run: {()} val = run
++        fun ref apply(timer: Timer, count: U64): Bool =>
++          _run()
++          false
++      end
 +    Timers()(Timer(consume notify, seconds * 1_000_000_000))
 diff --git a/changelog-bot/_test.pony b/changelog-bot/_test.pony
 new file mode 100644
-index 0000000..c48e44c
+index 0000000..689b414
 --- /dev/null
 +++ b/changelog-bot/_test.pony
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,85 @@
 +use "pony_test"
 +use git = "git"
 +use req = "github_rest_api/request"
@@ -1694,17 +1723,18 @@ index 0000000..c48e44c
 +  fun name(): String => "changelog/push"
 +
 +  fun apply(h: TestHelper) ? =>
-+    let event = _Event.parse(
-+      """
-+      {
-+        "repository": {"full_name": "ponylang/action-testing"},
-+        "ref": "refs/heads/test/port",
-+        "head_commit": {
-+          "id": "68bddfd854b8eec2da96054d37ec18b00700acea",
-+          "message": "Foo (#197)\n\nDetails"
++    let event =
++      _Event.parse(
++        """
++        {
++          "repository": {"full_name": "ponylang/action-testing"},
++          "ref": "refs/heads/test/port",
++          "head_commit": {
++            "id": "68bddfd854b8eec2da96054d37ec18b00700acea",
++            "message": "Foo (#197)\n\nDetails"
++          }
 +        }
-+      }
-+      """)?
++        """)?
 +    h.assert_eq[String]("ponylang", event.owner)
 +    h.assert_eq[String]("action-testing", event.repo)
 +    h.assert_eq[String]("68bddfd854b8eec2da96054d37ec18b00700acea", event.sha)
@@ -1730,8 +1760,9 @@ index 0000000..c48e44c
 +  fun apply(h: TestHelper) ? =>
 +    let old = "# Change Log\n\n## [1.0.0] - 2026-01-02\n\n"
 +    let url = "https://github.com/ponylang/action-testing/pull/197"
-+    let change = _Change(197, "Foo", url,
-+      ["changelog - added"; "ignored"; "changelog - changed"])
++    let labels: Array[String] val =
++      ["changelog - added"; "ignored"; "changelog - changed"]
++    let change = _Change(197, "Foo", url, labels)
 +    h.assert_false(change.empty())
 +    let first = change(old)?
 +    let line: String = "- Foo ([PR #197](" + url + "))\n"
@@ -1764,10 +1795,10 @@ index 0000000..c48e44c
 +    h.assert_false(_Retry.verify(git.MissingObject, 64) as Bool)
 diff --git a/changelog-bot/_writer.pony b/changelog-bot/_writer.pony
 new file mode 100644
-index 0000000..da121e0
+index 0000000..3525d7b
 --- /dev/null
 +++ b/changelog-bot/_writer.pony
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,104 @@
 +use git = "git"
 +use https = "git/https"
 +
@@ -1844,7 +1875,10 @@ index 0000000..da121e0
 +  fun _retry(err: https.Failure, failures: U64) =>
 +    match _Retry.write(err, failures)
 +    | let seconds: U64 =>
-+      _After(_env, err.string(), seconds,
++      _After(
++        _env,
++        err.string(),
++        seconds,
 +        {()(writer: _Writer tag = this) => writer._fetch(failures + 1) } val)
 +    else
 +      _Fail(_env, "Cannot update the branch. " + err.string())
@@ -1869,12 +1903,21 @@ index 0000000..da121e0
 +    end
 +    // Even a complete negative search can race a push still in flight.
 +    _Fail(_env, "Check for commit " + id.hex + " before rerunning the action.")
+diff --git a/changelog-bot/changelog_bot.pony b/changelog-bot/changelog_bot.pony
+new file mode 100644
+index 0000000..6328872
+--- /dev/null
++++ b/changelog-bot/changelog_bot.pony
+@@ -0,0 +1,3 @@
++"""
++Add changelog entries for merged pull requests with changelog labels.
++"""
 diff --git a/changelog-bot/main.pony b/changelog-bot/main.pony
 new file mode 100644
-index 0000000..5fc35e1
+index 0000000..77a6e38
 --- /dev/null
 +++ b/changelog-bot/main.pony
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,71 @@
 +use "cli"
 +use "files"
 +use "net"
@@ -1919,9 +1962,10 @@ index 0000000..5fc35e1
 +          try FilePath(auth, vars("SSL_CERT_FILE")?)
 +          else _SystemRoots(auth)?
 +          end
-+        let ssl = recover val
-+          SSLContext .> set_client_verify(true) .> set_authority(roots)?
-+        end
++        let ssl =
++          recover val
++            SSLContext .> set_client_verify(true) .> set_authority(roots)?
++          end
 +        let creds = req.Credentials(TCPConnectAuth(env.root), token, ssl)
 +        _Lookup(env, event, creds, roots).start()
 +      else

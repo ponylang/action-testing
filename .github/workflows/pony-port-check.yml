@@ -1,20 +1,23 @@
-name: Check Pony ports
+name: Test Pony changelog action
 on:
   push:
     branches: [test-pony-changelog-20261228]
+    paths-ignore: [CHANGELOG.md]
 permissions:
-  contents: read
+  contents: write
   packages: read
+  pull-requests: read
 jobs:
-  candidate:
+  smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.0.2
         with:
           persist-credentials: false
       - run: git apply --directory=candidate candidate.patch
-      - run: docker run --rm -v "$PWD/candidate:/src" -w /src ghcr.io/ponylang/shared-docker-ci-standard-builder:nightly make lint
-      - if: always()
-        run: make -C candidate test-image
-      - if: always()
-        run: make -C candidate package-linux tag=smoke
+      - uses: ./candidate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          GIT_USER_NAME: Ponylang Main Bot
+          GIT_USER_EMAIL: ponylang.main@gmail.com
