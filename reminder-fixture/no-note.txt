@@ -1,0 +1,1 @@
+Disposable fixture for the Pony reminder action pilot.
