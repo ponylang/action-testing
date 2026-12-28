@@ -5,65 +5,59 @@ on:
     branches: [pony-reminder-live-workflow]
 
 permissions:
+  contents: read
   pull-requests: write
 
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Prepare event for the pull request without a note
+      - uses: actions/checkout@v6.0.2
+        with:
+          repository: ponylang/release-notes-reminder-bot-action
+          ref: 9411a68ee4524b2cd201385ea4b2cb378eddb04b
+          persist-credentials: false
+
+      - name: Build the candidate image
+        run: make build tag=pony-pilot
+
+      - name: Exercise the candidate against GitHub
         shell: bash
-        run: |
-          gh api repos/ponylang/action-testing/pulls/218 |
-            jq '{label:{name:"changelog - fixed"},repository:{full_name:.base.repo.full_name},pull_request:{number,user}}' > "$GITHUB_EVENT_PATH"
-
-      - name: Verify an authentication failure fails the action
-        id: bad-auth
-        continue-on-error: true
-        uses: ponylang/release-notes-reminder-bot-action@20c074e3e7e4ae5312f9916ec585ba91a998cb4a
         env:
-          API_CREDENTIALS: invalid-pilot-token
-
-      - name: Verify the failed request left no comment
-        env:
-          BAD_AUTH: ${{ steps.bad-auth.outcome }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          test "$BAD_AUTH" = failure
-          gh api repos/ponylang/action-testing/issues/218/comments --jq length | grep -x 0
+          image=ghcr.io/ponylang/release-notes-reminder-bot-action:pony-pilot
+          make_event() {
+            gh api "repos/ponylang/action-testing/pulls/$1" |
+              jq '{label:{name:"changelog - fixed"},repository:{full_name:.base.repo.full_name},pull_request:{number,user}}' > "$RUNNER_TEMP/fixture.json"
+          }
+          run_candidate() {
+            docker run --rm -e API_CREDENTIALS -e GITHUB_EVENT_PATH=/fixture.json \
+              -v "$RUNNER_TEMP/fixture.json:/fixture.json:ro" "$image"
+          }
+          comments() {
+            gh api "repos/ponylang/action-testing/issues/$1/comments"
+          }
 
-      - name: Post reminder
-        uses: ponylang/release-notes-reminder-bot-action@20c074e3e7e4ae5312f9916ec585ba91a998cb4a
-        env:
-          API_CREDENTIALS: ${{ github.token }}
+          make_event 218
+          comments 218 | jq -e 'length == 0'
+          if API_CREDENTIALS=invalid-pilot-token run_candidate > "$RUNNER_TEMP/auth.log" 2>&1; then
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/auth.log"
+          grep -F 'Unexpected HTTP status 401' "$RUNNER_TEMP/auth.log"
+          comments 218 | jq -e 'length == 0'
 
-      - name: Verify the reminder
-        run: |
-          gh api repos/ponylang/action-testing/issues/218/comments |
-            jq -e 'length == 1 and .[0].user.login == "github-actions[bot]" and (.[0].body | startswith("<!-- release-note-reminder-bot -->\nHi @SeanTAllen,") and contains("`218.md`"))'
+          API_CREDENTIALS="$GITHUB_ACTOR:$GH_TOKEN" run_candidate
+          comments 218 |
+            jq -e 'length == 1 and .[0].user.login == "github-actions[bot]" and (.[0].body | startswith("<!-- release-note-reminder-bot -->\nHi @SeanTAllen,") and contains("`218.md` to match the number of this pull request."))'
 
-      - name: Rerun with the documented actor and token format
-        uses: ponylang/release-notes-reminder-bot-action@20c074e3e7e4ae5312f9916ec585ba91a998cb4a
-        env:
-          API_CREDENTIALS: ${{ github.actor }}:${{ github.token }}
+          API_CREDENTIALS="$GH_TOKEN" run_candidate
+          comments 218 | jq -e 'length == 1'
 
-      - name: Verify the rerun kept exactly one reminder
-        run: gh api repos/ponylang/action-testing/issues/218/comments --jq length | grep -x 1
-
-      - name: Prepare event for the pull request with a note on page two
-        shell: bash
-        run: |
           gh api 'repos/ponylang/action-testing/pulls/219/files?page=2' |
             jq -e 'length == 1 and .[0].filename == ".release-notes/zz-fixture/pagination.md" and .[0].status == "added"'
-          gh api repos/ponylang/action-testing/pulls/219 |
-            jq '{label:{name:"changelog - fixed"},repository:{full_name:.base.repo.full_name},pull_request:{number,user}}' > "$GITHUB_EVENT_PATH"
-
-      - name: Suppress reminder when release notes are present
-        uses: ponylang/release-notes-reminder-bot-action@20c074e3e7e4ae5312f9916ec585ba91a998cb4a
-        env:
-          API_CREDENTIALS: ${{ github.token }}
-
-      - name: Verify the pull request with release notes has no reminder
-        run: gh api repos/ponylang/action-testing/issues/219/comments --jq length | grep -x 0
+          make_event 219
+          API_CREDENTIALS=":$GH_TOKEN" run_candidate
+          comments 219 | jq -e 'length == 0'
