@@ -1,0 +1,2176 @@
+diff --git c/.dockerignore i/.dockerignore
+new file mode 100644
+index 0000000..71374f6
+--- /dev/null
++++ i/.dockerignore
+@@ -0,0 +1,4 @@
++.git
++_corral
++_repos
++build
+diff --git c/Dockerfile i/Dockerfile
+new file mode 100644
+index 0000000..af7ccb1
+--- /dev/null
++++ i/Dockerfile
+@@ -0,0 +1,27 @@
++ARG BUILDER=ghcr.io/ponylang/shared-docker-ci-standard-builder-with-libressl-4.3.3:nightly
++FROM ${BUILDER} AS source
++
++RUN apk list -I musl | grep -q '^musl-1\.2\.6-' \
++    && apk list -I gcc | grep -q '^gcc-15\.2\.0-' \
++    && /usr/local/bin/openssl version | grep -qx 'LibreSSL 4.3.3'
++
++WORKDIR /src
++COPY corral.json lock.json Makefile ./
++RUN corral fetch
++COPY release-notes-bot ./release-notes-bot
++
++FROM source AS test
++RUN make test
++
++FROM source AS build
++RUN make binary
++
++FROM alpine:3.24
++
++RUN apk add --no-cache ca-certificates
++COPY LICENSE LICENSES/ /usr/share/licenses/release-notes-bot-action/
++COPY --from=build /src/build/release-notes-bot /usr/local/bin/release-notes-bot
++
++RUN /usr/local/bin/release-notes-bot --ponyhelp > /dev/null
++
++ENTRYPOINT ["/usr/local/bin/release-notes-bot"]
+diff --git c/LICENSE i/LICENSE
+new file mode 100644
+index 0000000..152c333
+--- /dev/null
++++ i/LICENSE
+@@ -0,0 +1,25 @@
++BSD 2-Clause License
++
++Copyright (c) 2020, The Pony Developers
++All rights reserved.
++
++Redistribution and use in source and binary forms, with or without
++modification, are permitted provided that the following conditions are met:
++
++1. Redistributions of source code must retain the above copyright notice, this
++   list of conditions and the following disclaimer.
++
++2. Redistributions in binary form must reproduce the above copyright notice,
++   this list of conditions and the following disclaimer in the documentation
++   and/or other materials provided with the distribution.
++
++THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
++DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
++FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
++DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
++SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
++CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
++OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
++OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+diff --git c/LICENSES/SOURCES i/LICENSES/SOURCES
+new file mode 100644
+index 0000000..ec762a1
+--- /dev/null
++++ i/LICENSES/SOURCES
+@@ -0,0 +1,7 @@
++Pony runtime: https://github.com/ponylang/ponyc/blob/a07f6761f1fbba2e48161a76dddfcd34e4fd3ae4/LICENSE
++github_rest_api: https://github.com/ponylang/github_rest_api/blob/771283b17cc42152e857f857ecedaffc6a064bc5/LICENSE
++web_link: https://github.com/ponylang/web_link/blob/0.2.0/LICENSE
++LibreSSL: https://github.com/libressl/portable/blob/v4.3.3/COPYING
++musl: COPYRIGHT from https://musl.libc.org/releases/musl-1.2.6.tar.gz
++GCC runtime library: COPYING.RUNTIME and COPYING3 from https://github.com/gcc-mirror/gcc/tree/releases/gcc-15.2.0
++git: https://github.com/ponylang/git/blob/4537a34de445e3da7d79a9d3218e5a3e5308f4b8/LICENSE
+diff --git c/LICENSES/gcc-runtime-exception.txt i/LICENSES/gcc-runtime-exception.txt
+new file mode 100644
+index 0000000..e86f7fb
+--- /dev/null
++++ i/LICENSES/gcc-runtime-exception.txt
+@@ -0,0 +1,72 @@
++GCC RUNTIME LIBRARY EXCEPTION
++
++Version 3.1, 31 March 2009
++
++Copyright (C) 2009 Free Software Foundation, Inc. <http://fsf.org/>
++
++Everyone is permitted to copy and distribute verbatim copies of this
++license document, but changing it is not allowed.
++
++This GCC Runtime Library Exception ("Exception") is an additional
++permission under section 7 of the GNU General Public License, version
++3 ("GPLv3"). It applies to a given file (the "Runtime Library") that
++bears a notice placed by the copyright holder of the file stating that
++the file is governed by GPLv3 along with this Exception.
++
++When you use GCC to compile a program, GCC may combine portions of
++certain GCC header files and runtime libraries with the compiled
++program. The purpose of this Exception is to allow compilation of
++non-GPL (including proprietary) programs to use, in this way, the
++header files and runtime libraries covered by this Exception.
++
++0. Definitions.
++
++A file is an "Independent Module" if it either requires the Runtime
++Library for execution after a Compilation Process, or makes use of an
++interface provided by the Runtime Library, but is not otherwise based
++on the Runtime Library.
++
++"GCC" means a version of the GNU Compiler Collection, with or without
++modifications, governed by version 3 (or a specified later version) of
++the GNU General Public License (GPL) with the option of using any
++subsequent versions published by the FSF.
++
++"GPL-compatible Software" is software whose conditions of propagation,
++modification and use would permit combination with GCC in accord with
++the license of GCC.
++
++"Target Code" refers to output from any compiler for a real or virtual
++target processor architecture, in executable form or suitable for
++input to an assembler, loader, linker and/or execution
++phase. Notwithstanding that, Target Code does not include data in any
++format that is used as a compiler intermediate representation, or used
++for producing a compiler intermediate representation.
++
++The "Compilation Process" transforms code entirely represented in
++non-intermediate languages designed for human-written code, and/or in
++Java Virtual Machine byte code, into Target Code. Thus, for example,
++use of source code generators and preprocessors need not be considered
++part of the Compilation Process, since the Compilation Process can be
++understood as starting with the output of the generators or
++preprocessors.
++
++A Compilation Process is "Eligible" if it is done using GCC, alone or
++with other GPL-compatible software, or if it is done without using any
++work based on GCC. For example, using non-GPL-compatible Software to
++optimize any GCC intermediate representations would not qualify as an
++Eligible Compilation Process.
++
++1. Grant of Additional Permission.
++
++You have permission to propagate a work of Target Code formed by
++combining the Runtime Library with Independent Modules, even if such
++propagation would otherwise violate the terms of GPLv3, provided that
++all Target Code was generated by Eligible Compilation Processes. You
++may then convey such a combination under terms of your choice,
++consistent with the licensing of the Independent Modules.
++
++2. No Weakening of GCC Copyleft.
++
++The availability of this Exception does not imply any general
++presumption that third-party software is unaffected by the copyleft
++requirements of the license of GCC.
+diff --git c/LICENSES/git.txt i/LICENSES/git.txt
+new file mode 100644
+index 0000000..fee6a31
+--- /dev/null
++++ i/LICENSES/git.txt
+@@ -0,0 +1,22 @@
++Copyright (C) 2026, The Pony Developers
++All rights reserved.
++
++Redistribution and use in source and binary forms, with or without
++modification, are permitted provided that the following conditions are met:
++
++1. Redistributions of source code must retain the above copyright notice, this
++   list of conditions and the following disclaimer.
++2. Redistributions in binary form must reproduce the above copyright notice,
++   this list of conditions and the following disclaimer in the documentation
++   and/or other materials provided with the distribution.
++
++THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
++ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
++WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
++DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
++ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
++(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
++LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
++ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
++(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
++SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+diff --git c/LICENSES/github_rest_api.txt i/LICENSES/github_rest_api.txt
+new file mode 100644
+index 0000000..2b24f0f
+--- /dev/null
++++ i/LICENSES/github_rest_api.txt
+@@ -0,0 +1,22 @@
++Copyright (C) 2021, The Pony Developers
++All rights reserved.
++
++Redistribution and use in source and binary forms, with or without
++modification, are permitted provided that the following conditions are met:
++
++1. Redistributions of source code must retain the above copyright notice, this
++   list of conditions and the following disclaimer.
++2. Redistributions in binary form must reproduce the above copyright notice,
++   this list of conditions and the following disclaimer in the documentation
++   and/or other materials provided with the distribution.
++
++THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
++ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
++WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
++DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
++ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
++(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
++LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
++ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
++(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
++SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+diff --git c/LICENSES/gpl-3.0.txt i/LICENSES/gpl-3.0.txt
+new file mode 100644
+index 0000000..94a9ed0
+--- /dev/null
++++ i/LICENSES/gpl-3.0.txt
+@@ -0,0 +1,674 @@
++                    GNU GENERAL PUBLIC LICENSE
++                       Version 3, 29 June 2007
++
++ Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>
++ Everyone is permitted to copy and distribute verbatim copies
++ of this license document, but changing it is not allowed.
++
++                            Preamble
++
++  The GNU General Public License is a free, copyleft license for
++software and other kinds of works.
++
++  The licenses for most software and other practical works are designed
++to take away your freedom to share and change the works.  By contrast,
++the GNU General Public License is intended to guarantee your freedom to
++share and change all versions of a program--to make sure it remains free
++software for all its users.  We, the Free Software Foundation, use the
++GNU General Public License for most of our software; it applies also to
++any other work released this way by its authors.  You can apply it to
++your programs, too.
++
++  When we speak of free software, we are referring to freedom, not
++price.  Our General Public Licenses are designed to make sure that you
++have the freedom to distribute copies of free software (and charge for
++them if you wish), that you receive source code or can get it if you
++want it, that you can change the software or use pieces of it in new
++free programs, and that you know you can do these things.
++
++  To protect your rights, we need to prevent others from denying you
++these rights or asking you to surrender the rights.  Therefore, you have
++certain responsibilities if you distribute copies of the software, or if
++you modify it: responsibilities to respect the freedom of others.
++
++  For example, if you distribute copies of such a program, whether
++gratis or for a fee, you must pass on to the recipients the same
++freedoms that you received.  You must make sure that they, too, receive
++or can get the source code.  And you must show them these terms so they
++know their rights.
++
++  Developers that use the GNU GPL protect your rights with two steps:
++(1) assert copyright on the software, and (2) offer you this License
++giving you legal permission to copy, distribute and/or modify it.
++
++  For the developers' and authors' protection, the GPL clearly explains
++that there is no warranty for this free software.  For both users' and
++authors' sake, the GPL requires that modified versions be marked as
++changed, so that their problems will not be attributed erroneously to
++authors of previous versions.
++
++  Some devices are designed to deny users access to install or run
++modified versions of the software inside them, although the manufacturer
++can do so.  This is fundamentally incompatible with the aim of
++protecting users' freedom to change the software.  The systematic
++pattern of such abuse occurs in the area of products for individuals to
++use, which is precisely where it is most unacceptable.  Therefore, we
++have designed this version of the GPL to prohibit the practice for those
++products.  If such problems arise substantially in other domains, we
++stand ready to extend this provision to those domains in future versions
++of the GPL, as needed to protect the freedom of users.
++
++  Finally, every program is threatened constantly by software patents.
++States should not allow patents to restrict development and use of
++software on general-purpose computers, but in those that do, we wish to
++avoid the special danger that patents applied to a free program could
++make it effectively proprietary.  To prevent this, the GPL assures that
++patents cannot be used to render the program non-free.
++
++  The precise terms and conditions for copying, distribution and
++modification follow.
++
++                       TERMS AND CONDITIONS
++
++  0. Definitions.
++
++  "This License" refers to version 3 of the GNU General Public License.
++
++  "Copyright" also means copyright-like laws that apply to other kinds of
++works, such as semiconductor masks.
++
++  "The Program" refers to any copyrightable work licensed under this
++License.  Each licensee is addressed as "you".  "Licensees" and
++"recipients" may be individuals or organizations.
++
++  To "modify" a work means to copy from or adapt all or part of the work
++in a fashion requiring copyright permission, other than the making of an
++exact copy.  The resulting work is called a "modified version" of the
++earlier work or a work "based on" the earlier work.
++
++  A "covered work" means either the unmodified Program or a work based
++on the Program.
++
++  To "propagate" a work means to do anything with it that, without
++permission, would make you directly or secondarily liable for
++infringement under applicable copyright law, except executing it on a
++computer or modifying a private copy.  Propagation includes copying,
++distribution (with or without modification), making available to the
++public, and in some countries other activities as well.
++
++  To "convey" a work means any kind of propagation that enables other
++parties to make or receive copies.  Mere interaction with a user through
++a computer network, with no transfer of a copy, is not conveying.
++
++  An interactive user interface displays "Appropriate Legal Notices"
++to the extent that it includes a convenient and prominently visible
++feature that (1) displays an appropriate copyright notice, and (2)
++tells the user that there is no warranty for the work (except to the
++extent that warranties are provided), that licensees may convey the
++work under this License, and how to view a copy of this License.  If
++the interface presents a list of user commands or options, such as a
++menu, a prominent item in the list meets this criterion.
++
++  1. Source Code.
++
++  The "source code" for a work means the preferred form of the work
++for making modifications to it.  "Object code" means any non-source
++form of a work.
++
++  A "Standard Interface" means an interface that either is an official
++standard defined by a recognized standards body, or, in the case of
++interfaces specified for a particular programming language, one that
++is widely used among developers working in that language.
++
++  The "System Libraries" of an executable work include anything, other
++than the work as a whole, that (a) is included in the normal form of
++packaging a Major Component, but which is not part of that Major
++Component, and (b) serves only to enable use of the work with that
++Major Component, or to implement a Standard Interface for which an
++implementation is available to the public in source code form.  A
++"Major Component", in this context, means a major essential component
++(kernel, window system, and so on) of the specific operating system
++(if any) on which the executable work runs, or a compiler used to
++produce the work, or an object code interpreter used to run it.
++
++  The "Corresponding Source" for a work in object code form means all
++the source code needed to generate, install, and (for an executable
++work) run the object code and to modify the work, including scripts to
++control those activities.  However, it does not include the work's
++System Libraries, or general-purpose tools or generally available free
++programs which are used unmodified in performing those activities but
++which are not part of the work.  For example, Corresponding Source
++includes interface definition files associated with source files for
++the work, and the source code for shared libraries and dynamically
++linked subprograms that the work is specifically designed to require,
++such as by intimate data communication or control flow between those
++subprograms and other parts of the work.
++
++  The Corresponding Source need not include anything that users
++can regenerate automatically from other parts of the Corresponding
++Source.
++
++  The Corresponding Source for a work in source code form is that
++same work.
++
++  2. Basic Permissions.
++
++  All rights granted under this License are granted for the term of
++copyright on the Program, and are irrevocable provided the stated
++conditions are met.  This License explicitly affirms your unlimited
++permission to run the unmodified Program.  The output from running a
++covered work is covered by this License only if the output, given its
++content, constitutes a covered work.  This License acknowledges your
++rights of fair use or other equivalent, as provided by copyright law.
++
++  You may make, run and propagate covered works that you do not
++convey, without conditions so long as your license otherwise remains
++in force.  You may convey covered works to others for the sole purpose
++of having them make modifications exclusively for you, or provide you
++with facilities for running those works, provided that you comply with
++the terms of this License in conveying all material for which you do
++not control copyright.  Those thus making or running the covered works
++for you must do so exclusively on your behalf, under your direction
++and control, on terms that prohibit them from making any copies of
++your copyrighted material outside their relationship with you.
++
++  Conveying under any other circumstances is permitted solely under
++the conditions stated below.  Sublicensing is not allowed; section 10
++makes it unnecessary.
++
++  3. Protecting Users' Legal Rights From Anti-Circumvention Law.
++
++  No covered work shall be deemed part of an effective technological
++measure under any applicable law fulfilling obligations under article
++11 of the WIPO copyright treaty adopted on 20 December 1996, or
++similar laws prohibiting or restricting circumvention of such
++measures.
++
++  When you convey a covered work, you waive any legal power to forbid
++circumvention of technological measures to the extent such circumvention
++is effected by exercising rights under this License with respect to
++the covered work, and you disclaim any intention to limit operation or
++modification of the work as a means of enforcing, against the work's
++users, your or third parties' legal rights to forbid circumvention of
++technological measures.
++
++  4. Conveying Verbatim Copies.
++
++  You may convey verbatim copies of the Program's source code as you
++receive it, in any medium, provided that you conspicuously and
++appropriately publish on each copy an appropriate copyright notice;
++keep intact all notices stating that this License and any
++non-permissive terms added in accord with section 7 apply to the code;
++keep intact all notices of the absence of any warranty; and give all
++recipients a copy of this License along with the Program.
++
++  You may charge any price or no price for each copy that you convey,
++and you may offer support or warranty protection for a fee.
++
++  5. Conveying Modified Source Versions.
++
++  You may convey a work based on the Program, or the modifications to
++produce it from the Program, in the form of source code under the
++terms of section 4, provided that you also meet all of these conditions:
++
++    a) The work must carry prominent notices stating that you modified
++    it, and giving a relevant date.
++
++    b) The work must carry prominent notices stating that it is
++    released under this License and any conditions added under section
++    7.  This requirement modifies the requirement in section 4 to
++    "keep intact all notices".
++
++    c) You must license the entire work, as a whole, under this
++    License to anyone who comes into possession of a copy.  This
++    License will therefore apply, along with any applicable section 7
++    additional terms, to the whole of the work, and all its parts,
++    regardless of how they are packaged.  This License gives no
++    permission to license the work in any other way, but it does not
++    invalidate such permission if you have separately received it.
++
++    d) If the work has interactive user interfaces, each must display
++    Appropriate Legal Notices; however, if the Program has interactive
++    interfaces that do not display Appropriate Legal Notices, your
++    work need not make them do so.
++
++  A compilation of a covered work with other separate and independent
++works, which are not by their nature extensions of the covered work,
++and which are not combined with it such as to form a larger program,
++in or on a volume of a storage or distribution medium, is called an
++"aggregate" if the compilation and its resulting copyright are not
++used to limit the access or legal rights of the compilation's users
++beyond what the individual works permit.  Inclusion of a covered work
++in an aggregate does not cause this License to apply to the other
++parts of the aggregate.
++
++  6. Conveying Non-Source Forms.
++
++  You may convey a covered work in object code form under the terms
++of sections 4 and 5, provided that you also convey the
++machine-readable Corresponding Source under the terms of this License,
++in one of these ways:
++
++    a) Convey the object code in, or embodied in, a physical product
++    (including a physical distribution medium), accompanied by the
++    Corresponding Source fixed on a durable physical medium
++    customarily used for software interchange.
++
++    b) Convey the object code in, or embodied in, a physical product
++    (including a physical distribution medium), accompanied by a
++    written offer, valid for at least three years and valid for as
++    long as you offer spare parts or customer support for that product
++    model, to give anyone who possesses the object code either (1) a
++    copy of the Corresponding Source for all the software in the
++    product that is covered by this License, on a durable physical
++    medium customarily used for software interchange, for a price no
++    more than your reasonable cost of physically performing this
++    conveying of source, or (2) access to copy the
++    Corresponding Source from a network server at no charge.
++
++    c) Convey individual copies of the object code with a copy of the
++    written offer to provide the Corresponding Source.  This
++    alternative is allowed only occasionally and noncommercially, and
++    only if you received the object code with such an offer, in accord
++    with subsection 6b.
++
++    d) Convey the object code by offering access from a designated
++    place (gratis or for a charge), and offer equivalent access to the
++    Corresponding Source in the same way through the same place at no
++    further charge.  You need not require recipients to copy the
++    Corresponding Source along with the object code.  If the place to
++    copy the object code is a network server, the Corresponding Source
++    may be on a different server (operated by you or a third party)
++    that supports equivalent copying facilities, provided you maintain
++    clear directions next to the object code saying where to find the
++    Corresponding Source.  Regardless of what server hosts the
++    Corresponding Source, you remain obligated to ensure that it is
++    available for as long as needed to satisfy these requirements.
++
++    e) Convey the object code using peer-to-peer transmission, provided
++    you inform other peers where the object code and Corresponding
++    Source of the work are being offered to the general public at no
++    charge under subsection 6d.
++
++  A separable portion of the object code, whose source code is excluded
++from the Corresponding Source as a System Library, need not be
++included in conveying the object code work.
++
++  A "User Product" is either (1) a "consumer product", which means any
++tangible personal property which is normally used for personal, family,
++or household purposes, or (2) anything designed or sold for incorporation
++into a dwelling.  In determining whether a product is a consumer product,
++doubtful cases shall be resolved in favor of coverage.  For a particular
++product received by a particular user, "normally used" refers to a
++typical or common use of that class of product, regardless of the status
++of the particular user or of the way in which the particular user
++actually uses, or expects or is expected to use, the product.  A product
++is a consumer product regardless of whether the product has substantial
++commercial, industrial or non-consumer uses, unless such uses represent
++the only significant mode of use of the product.
++
++  "Installation Information" for a User Product means any methods,
++procedures, authorization keys, or other information required to install
++and execute modified versions of a covered work in that User Product from
++a modified version of its Corresponding Source.  The information must
++suffice to ensure that the continued functioning of the modified object
++code is in no case prevented or interfered with solely because
++modification has been made.
++
++  If you convey an object code work under this section in, or with, or
++specifically for use in, a User Product, and the conveying occurs as
++part of a transaction in which the right of possession and use of the
++User Product is transferred to the recipient in perpetuity or for a
++fixed term (regardless of how the transaction is characterized), the
++Corresponding Source conveyed under this section must be accompanied
++by the Installation Information.  But this requirement does not apply
++if neither you nor any third party retains the ability to install
++modified object code on the User Product (for example, the work has
++been installed in ROM).
++
++  The requirement to provide Installation Information does not include a
++requirement to continue to provide support service, warranty, or updates
++for a work that has been modified or installed by the recipient, or for
++the User Product in which it has been modified or installed.  Access to a
++network may be denied when the modification itself materially and
++adversely affects the operation of the network or violates the rules and
++protocols for communication across the network.
++
++  Corresponding Source conveyed, and Installation Information provided,
++in accord with this section must be in a format that is publicly
++documented (and with an implementation available to the public in
++source code form), and must require no special password or key for
++unpacking, reading or copying.
++
++  7. Additional Terms.
++
++  "Additional permissions" are terms that supplement the terms of this
++License by making exceptions from one or more of its conditions.
++Additional permissions that are applicable to the entire Program shall
++be treated as though they were included in this License, to the extent
++that they are valid under applicable law.  If additional permissions
++apply only to part of the Program, that part may be used separately
++under those permissions, but the entire Program remains governed by
++this License without regard to the additional permissions.
++
++  When you convey a copy of a covered work, you may at your option
++remove any additional permissions from that copy, or from any part of
++it.  (Additional permissions may be written to require their own
++removal in certain cases when you modify the work.)  You may place
++additional permissions on material, added by you to a covered work,
++for which you have or can give appropriate copyright permission.
++
++  Notwithstanding any other provision of this License, for material you
++add to a covered work, you may (if authorized by the copyright holders of
++that material) supplement the terms of this License with terms:
++
++    a) Disclaiming warranty or limiting liability differently from the
++    terms of sections 15 and 16 of this License; or
++
++    b) Requiring preservation of specified reasonable legal notices or
++    author attributions in that material or in the Appropriate Legal
++    Notices displayed by works containing it; or
++
++    c) Prohibiting misrepresentation of the origin of that material, or
++    requiring that modified versions of such material be marked in
++    reasonable ways as different from the original version; or
++
++    d) Limiting the use for publicity purposes of names of licensors or
++    authors of the material; or
++
++    e) Declining to grant rights under trademark law for use of some
++    trade names, trademarks, or service marks; or
++
++    f) Requiring indemnification of licensors and authors of that
++    material by anyone who conveys the material (or modified versions of
++    it) with contractual assumptions of liability to the recipient, for
++    any liability that these contractual assumptions directly impose on
++    those licensors and authors.
++
++  All other non-permissive additional terms are considered "further
++restrictions" within the meaning of section 10.  If the Program as you
++received it, or any part of it, contains a notice stating that it is
++governed by this License along with a term that is a further
++restriction, you may remove that term.  If a license document contains
++a further restriction but permits relicensing or conveying under this
++License, you may add to a covered work material governed by the terms
++of that license document, provided that the further restriction does
++not survive such relicensing or conveying.
++
++  If you add terms to a covered work in accord with this section, you
++must place, in the relevant source files, a statement of the
++additional terms that apply to those files, or a notice indicating
++where to find the applicable terms.
++
++  Additional terms, permissive or non-permissive, may be stated in the
++form of a separately written license, or stated as exceptions;
++the above requirements apply either way.
++
++  8. Termination.
++
++  You may not propagate or modify a covered work except as expressly
++provided under this License.  Any attempt otherwise to propagate or
++modify it is void, and will automatically terminate your rights under
++this License (including any patent licenses granted under the third
++paragraph of section 11).
++
++  However, if you cease all violation of this License, then your
++license from a particular copyright holder is reinstated (a)
++provisionally, unless and until the copyright holder explicitly and
++finally terminates your license, and (b) permanently, if the copyright
++holder fails to notify you of the violation by some reasonable means
++prior to 60 days after the cessation.
++
++  Moreover, your license from a particular copyright holder is
++reinstated permanently if the copyright holder notifies you of the
++violation by some reasonable means, this is the first time you have
++received notice of violation of this License (for any work) from that
++copyright holder, and you cure the violation prior to 30 days after
++your receipt of the notice.
++
++  Termination of your rights under this section does not terminate the
++licenses of parties who have received copies or rights from you under
++this License.  If your rights have been terminated and not permanently
++reinstated, you do not qualify to receive new licenses for the same
++material under section 10.
++
++  9. Acceptance Not Required for Having Copies.
++
++  You are not required to accept this License in order to receive or
++run a copy of the Program.  Ancillary propagation of a covered work
++occurring solely as a consequence of using peer-to-peer transmission
++to receive a copy likewise does not require acceptance.  However,
++nothing other than this License grants you permission to propagate or
++modify any covered work.  These actions infringe copyright if you do
++not accept this License.  Therefore, by modifying or propagating a
++covered work, you indicate your acceptance of this License to do so.
++
++  10. Automatic Licensing of Downstream Recipients.
++
++  Each time you convey a covered work, the recipient automatically
++receives a license from the original licensors, to run, modify and
++propagate that work, subject to this License.  You are not responsible
++for enforcing compliance by third parties with this License.
++
++  An "entity transaction" is a transaction transferring control of an
++organization, or substantially all assets of one, or subdividing an
++organization, or merging organizations.  If propagation of a covered
++work results from an entity transaction, each party to that
++transaction who receives a copy of the work also receives whatever
++licenses to the work the party's predecessor in interest had or could
++give under the previous paragraph, plus a right to possession of the
++Corresponding Source of the work from the predecessor in interest, if
++the predecessor has it or can get it with reasonable efforts.
++
++  You may not impose any further restrictions on the exercise of the
++rights granted or affirmed under this License.  For example, you may
++not impose a license fee, royalty, or other charge for exercise of
++rights granted under this License, and you may not initiate litigation
++(including a cross-claim or counterclaim in a lawsuit) alleging that
++any patent claim is infringed by making, using, selling, offering for
++sale, or importing the Program or any portion of it.
++
++  11. Patents.
++
++  A "contributor" is a copyright holder who authorizes use under this
++License of the Program or a work on which the Program is based.  The
++work thus licensed is called the contributor's "contributor version".
++
++  A contributor's "essential patent claims" are all patent claims
++owned or controlled by the contributor, whether already acquired or
++hereafter acquired, that would be infringed by some manner, permitted
++by this License, of making, using, or selling its contributor version,
++but do not include claims that would be infringed only as a
++consequence of further modification of the contributor version.  For
++purposes of this definition, "control" includes the right to grant
++patent sublicenses in a manner consistent with the requirements of
++this License.
++
++  Each contributor grants you a non-exclusive, worldwide, royalty-free
++patent license under the contributor's essential patent claims, to
++make, use, sell, offer for sale, import and otherwise run, modify and
++propagate the contents of its contributor version.
++
++  In the following three paragraphs, a "patent license" is any express
++agreement or commitment, however denominated, not to enforce a patent
++(such as an express permission to practice a patent or covenant not to
++sue for patent infringement).  To "grant" such a patent license to a
++party means to make such an agreement or commitment not to enforce a
++patent against the party.
++
++  If you convey a covered work, knowingly relying on a patent license,
++and the Corresponding Source of the work is not available for anyone
++to copy, free of charge and under the terms of this License, through a
++publicly available network server or other readily accessible means,
++then you must either (1) cause the Corresponding Source to be so
++available, or (2) arrange to deprive yourself of the benefit of the
++patent license for this particular work, or (3) arrange, in a manner
++consistent with the requirements of this License, to extend the patent
++license to downstream recipients.  "Knowingly relying" means you have
++actual knowledge that, but for the patent license, your conveying the
++covered work in a country, or your recipient's use of the covered work
++in a country, would infringe one or more identifiable patents in that
++country that you have reason to believe are valid.
++
++  If, pursuant to or in connection with a single transaction or
++arrangement, you convey, or propagate by procuring conveyance of, a
++covered work, and grant a patent license to some of the parties
++receiving the covered work authorizing them to use, propagate, modify
++or convey a specific copy of the covered work, then the patent license
++you grant is automatically extended to all recipients of the covered
++work and works based on it.
++
++  A patent license is "discriminatory" if it does not include within
++the scope of its coverage, prohibits the exercise of, or is
++conditioned on the non-exercise of one or more of the rights that are
++specifically granted under this License.  You may not convey a covered
++work if you are a party to an arrangement with a third party that is
++in the business of distributing software, under which you make payment
++to the third party based on the extent of your activity of conveying
++the work, and under which the third party grants, to any of the
++parties who would receive the covered work from you, a discriminatory
++patent license (a) in connection with copies of the covered work
++conveyed by you (or copies made from those copies), or (b) primarily
++for and in connection with specific products or compilations that
++contain the covered work, unless you entered into that arrangement,
++or that patent license was granted, prior to 28 March 2007.
++
++  Nothing in this License shall be construed as excluding or limiting
++any implied license or other defenses to infringement that may
++otherwise be available to you under applicable patent law.
++
++  12. No Surrender of Others' Freedom.
++
++  If conditions are imposed on you (whether by court order, agreement or
++otherwise) that contradict the conditions of this License, they do not
++excuse you from the conditions of this License.  If you cannot convey a
++covered work so as to satisfy simultaneously your obligations under this
++License and any other pertinent obligations, then as a consequence you may
++not convey it at all.  For example, if you agree to terms that obligate you
++to collect a royalty for further conveying from those to whom you convey
++the Program, the only way you could satisfy both those terms and this
++License would be to refrain entirely from conveying the Program.
++
++  13. Use with the GNU Affero General Public License.
++
++  Notwithstanding any other provision of this License, you have
++permission to link or combine any covered work with a work licensed
++under version 3 of the GNU Affero General Public License into a single
++combined work, and to convey the resulting work.  The terms of this
++License will continue to apply to the part which is the covered work,
++but the special requirements of the GNU Affero General Public License,
++section 13, concerning interaction through a network will apply to the
++combination as such.
++
++  14. Revised Versions of this License.
++
++  The Free Software Foundation may publish revised and/or new versions of
++the GNU General Public License from time to time.  Such new versions will
++be similar in spirit to the present version, but may differ in detail to
++address new problems or concerns.
++
++  Each version is given a distinguishing version number.  If the
++Program specifies that a certain numbered version of the GNU General
++Public License "or any later version" applies to it, you have the
++option of following the terms and conditions either of that numbered
++version or of any later version published by the Free Software
++Foundation.  If the Program does not specify a version number of the
++GNU General Public License, you may choose any version ever published
++by the Free Software Foundation.
++
++  If the Program specifies that a proxy can decide which future
++versions of the GNU General Public License can be used, that proxy's
++public statement of acceptance of a version permanently authorizes you
++to choose that version for the Program.
++
++  Later license versions may give you additional or different
++permissions.  However, no additional obligations are imposed on any
++author or copyright holder as a result of your choosing to follow a
++later version.
++
++  15. Disclaimer of Warranty.
++
++  THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY
++APPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT
++HOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY
++OF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO,
++THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
++PURPOSE.  THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM
++IS WITH YOU.  SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF
++ALL NECESSARY SERVICING, REPAIR OR CORRECTION.
++
++  16. Limitation of Liability.
++
++  IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
++WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS
++THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES, INCLUDING ANY
++GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE
++USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED TO LOSS OF
++DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY YOU OR THIRD
++PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER PROGRAMS),
++EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE POSSIBILITY OF
++SUCH DAMAGES.
++
++  17. Interpretation of Sections 15 and 16.
++
++  If the disclaimer of warranty and limitation of liability provided
++above cannot be given local legal effect according to their terms,
++reviewing courts shall apply local law that most closely approximates
++an absolute waiver of all civil liability in connection with the
++Program, unless a warranty or assumption of liability accompanies a
++copy of the Program in return for a fee.
++
++                     END OF TERMS AND CONDITIONS
++
++            How to Apply These Terms to Your New Programs
++
++  If you develop a new program, and you want it to be of the greatest
++possible use to the public, the best way to achieve this is to make it
++free software which everyone can redistribute and change under these terms.
++
++  To do so, attach the following notices to the program.  It is safest
++to attach them to the start of each source file to most effectively
++state the exclusion of warranty; and each file should have at least
++the "copyright" line and a pointer to where the full notice is found.
++
++    <one line to give the program's name and a brief idea of what it does.>
++    Copyright (C) <year>  <name of author>
++
++    This program is free software: you can redistribute it and/or modify
++    it under the terms of the GNU General Public License as published by
++    the Free Software Foundation, either version 3 of the License, or
++    (at your option) any later version.
++
++    This program is distributed in the hope that it will be useful,
++    but WITHOUT ANY WARRANTY; without even the implied warranty of
++    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++    GNU General Public License for more details.
++
++    You should have received a copy of the GNU General Public License
++    along with this program.  If not, see <http://www.gnu.org/licenses/>.
++
++Also add information on how to contact you by electronic and paper mail.
++
++  If the program does terminal interaction, make it output a short
++notice like this when it starts in an interactive mode:
++
++    <program>  Copyright (C) <year>  <name of author>
++    This program comes with ABSOLUTELY NO WARRANTY; for details type `show w'.
++    This is free software, and you are welcome to redistribute it
++    under certain conditions; type `show c' for details.
++
++The hypothetical commands `show w' and `show c' should show the appropriate
++parts of the General Public License.  Of course, your program's commands
++might be different; for a GUI interface, you would use an "about box".
++
++  You should also get your employer (if you work as a programmer) or school,
++if any, to sign a "copyright disclaimer" for the program, if necessary.
++For more information on this, and how to apply and follow the GNU GPL, see
++<http://www.gnu.org/licenses/>.
++
++  The GNU General Public License does not permit incorporating your program
++into proprietary programs.  If your program is a subroutine library, you
++may consider it more useful to permit linking proprietary applications with
++the library.  If this is what you want to do, use the GNU Lesser General
++Public License instead of this License.  But first, please read
++<http://www.gnu.org/philosophy/why-not-lgpl.html>.
+diff --git c/LICENSES/libressl.txt i/LICENSES/libressl.txt
+new file mode 100644
+index 0000000..03badc5
+--- /dev/null
++++ i/LICENSES/libressl.txt
+@@ -0,0 +1,132 @@
++
++  LibreSSL files are retained under the copyright of the authors. New
++  additions are ISC licensed as per OpenBSD's normal licensing policy,
++  or are placed in the public domain.
++
++  The OpenSSL code is distributed under the terms of the original OpenSSL
++  licenses which follow:
++
++  LICENSE ISSUES
++  ==============
++
++  The OpenSSL toolkit stays under a dual license, i.e. both the conditions of
++  the OpenSSL License and the original SSLeay license apply to the toolkit.
++  See below for the actual license texts.  In case of any license issues
++  related to OpenSSL please contact openssl-core@openssl.org.
++
++  OpenSSL License
++  ---------------
++
++/* ====================================================================
++ * Copyright (c) 1998-2011 The OpenSSL Project.  All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ *
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ *
++ * 3. All advertising materials mentioning features or use of this
++ *    software must display the following acknowledgment:
++ *    "This product includes software developed by the OpenSSL Project
++ *    for use in the OpenSSL Toolkit. (http://www.openssl.org/)"
++ *
++ * 4. The names "OpenSSL Toolkit" and "OpenSSL Project" must not be used to
++ *    endorse or promote products derived from this software without
++ *    prior written permission. For written permission, please contact
++ *    openssl-core@openssl.org.
++ *
++ * 5. Products derived from this software may not be called "OpenSSL"
++ *    nor may "OpenSSL" appear in their names without prior written
++ *    permission of the OpenSSL Project.
++ *
++ * 6. Redistributions of any form whatsoever must retain the following
++ *    acknowledgment:
++ *    "This product includes software developed by the OpenSSL Project
++ *    for use in the OpenSSL Toolkit (http://www.openssl.org/)"
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE OpenSSL PROJECT ``AS IS'' AND ANY
++ * EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
++ * PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE OpenSSL PROJECT OR
++ * ITS CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
++ * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
++ * NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
++ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
++ * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
++ * STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
++ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED
++ * OF THE POSSIBILITY OF SUCH DAMAGE.
++ * ====================================================================
++ *
++ * This product includes cryptographic software written by Eric Young
++ * (eay@cryptsoft.com).  This product includes software written by Tim
++ * Hudson (tjh@cryptsoft.com).
++ *
++ */
++
++ Original SSLeay License
++ -----------------------
++
++/* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
++ * All rights reserved.
++ *
++ * This package is an SSL implementation written
++ * by Eric Young (eay@cryptsoft.com).
++ * The implementation was written so as to conform with Netscapes SSL.
++ *
++ * This library is free for commercial and non-commercial use as long as
++ * the following conditions are aheared to.  The following conditions
++ * apply to all code found in this distribution, be it the RC4, RSA,
++ * lhash, DES, etc., code; not just the SSL code.  The SSL documentation
++ * included with this distribution is covered by the same copyright terms
++ * except that the holder is Tim Hudson (tjh@cryptsoft.com).
++ *
++ * Copyright remains Eric Young's, and as such any Copyright notices in
++ * the code are not to be removed.
++ * If this package is used in a product, Eric Young should be given attribution
++ * as the author of the parts of the library used.
++ * This can be in the form of a textual message at program startup or
++ * in documentation (online or textual) provided with the package.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ * 1. Redistributions of source code must retain the copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in the
++ *    documentation and/or other materials provided with the distribution.
++ * 3. All advertising materials mentioning features or use of this software
++ *    must display the following acknowledgement:
++ *    "This product includes cryptographic software written by
++ *     Eric Young (eay@cryptsoft.com)"
++ *    The word 'cryptographic' can be left out if the rouines from the library
++ *    being used are not cryptographic related :-).
++ * 4. If you include any Windows specific code (or a derivative thereof) from
++ *    the apps directory (application code) you must include an acknowledgement:
++ *    "This product includes software written by Tim Hudson (tjh@cryptsoft.com)"
++ *
++ * THIS SOFTWARE IS PROVIDED BY ERIC YOUNG ``AS IS'' AND
++ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
++ * ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
++ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
++ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
++ * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
++ * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
++ * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
++ * SUCH DAMAGE.
++ *
++ * The licence and distribution terms for any publically available version or
++ * derivative of this code cannot be changed.  i.e. this code cannot simply be
++ * copied and put under another distribution licence
++ * [including the GNU Public Licence.]
++ */
+diff --git c/LICENSES/musl.txt i/LICENSES/musl.txt
+new file mode 100644
+index 0000000..2f15edc
+--- /dev/null
++++ i/LICENSES/musl.txt
+@@ -0,0 +1,193 @@
++musl as a whole is licensed under the following standard MIT license:
++
++----------------------------------------------------------------------
++Copyright © 2005-2020 Rich Felker, et al.
++
++Permission is hereby granted, free of charge, to any person obtaining
++a copy of this software and associated documentation files (the
++"Software"), to deal in the Software without restriction, including
++without limitation the rights to use, copy, modify, merge, publish,
++distribute, sublicense, and/or sell copies of the Software, and to
++permit persons to whom the Software is furnished to do so, subject to
++the following conditions:
++
++The above copyright notice and this permission notice shall be
++included in all copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
++MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
++IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
++CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
++TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
++SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
++----------------------------------------------------------------------
++
++Authors/contributors include:
++
++A. Wilcox
++Ada Worcester
++Alex Dowad
++Alex Suykov
++Alexander Monakov
++Andre McCurdy
++Andrew Kelley
++Anthony G. Basile
++Aric Belsito
++Arvid Picciani
++Bartosz Brachaczek
++Benjamin Peterson
++Bobby Bingham
++Boris Brezillon
++Brent Cook
++Chris Spiegel
++Clément Vasseur
++Daniel Micay
++Daniel Sabogal
++Daurnimator
++David Carlier
++David Edelsohn
++Denys Vlasenko
++Dmitry Ivanov
++Dmitry V. Levin
++Drew DeVault
++Emil Renner Berthing
++Fangrui Song
++Felix Fietkau
++Felix Janda
++Gianluca Anzolin
++Hauke Mehrtens
++He X
++Hiltjo Posthuma
++Isaac Dunham
++Jaydeep Patil
++Jens Gustedt
++Jeremy Huntwork
++Jo-Philipp Wich
++Joakim Sindholt
++John Spencer
++Julien Ramseier
++Justin Cormack
++Kaarle Ritvanen
++Khem Raj
++Kylie McClain
++Leah Neukirchen
++Luca Barbato
++Luka Perkov
++Lynn Ochs
++M Farkas-Dyck (Strake)
++Mahesh Bodapati
++Markus Wichmann
++Masanori Ogino
++Michael Clark
++Michael Forney
++Mikhail Kremnyov
++Natanael Copa
++Nicholas J. Kain
++orc
++Pascal Cuoq
++Patrick Oppenlander
++Petr Hosek
++Petr Skocik
++Pierre Carrier
++Reini Urban
++Rich Felker
++Richard Pennington
++Ryan Fairfax
++Samuel Holland
++Segev Finer
++Shiz
++sin
++Solar Designer
++Stefan Kristiansson
++Stefan O'Rear
++Szabolcs Nagy
++Timo Teräs
++Trutz Behn
++Will Dietz
++William Haddon
++William Pitcock
++
++Portions of this software are derived from third-party works licensed
++under terms compatible with the above MIT license:
++
++The TRE regular expression implementation (src/regex/reg* and
++src/regex/tre*) is Copyright © 2001-2008 Ville Laurikari and licensed
++under a 2-clause BSD license (license text in the source files). The
++included version has been heavily modified by Rich Felker in 2012, in
++the interests of size, simplicity, and namespace cleanliness.
++
++Much of the math library code (src/math/* and src/complex/*) is
++Copyright © 1993,2004 Sun Microsystems or
++Copyright © 2003-2011 David Schultz or
++Copyright © 2003-2009 Steven G. Kargl or
++Copyright © 2003-2009 Bruce D. Evans or
++Copyright © 2008 Stephen L. Moshier or
++Copyright © 2017-2018 Arm Limited
++and labelled as such in comments in the individual source files. All
++have been licensed under extremely permissive terms.
++
++The ARM memcpy code (src/string/arm/memcpy.S) is Copyright © 2008
++The Android Open Source Project and is licensed under a two-clause BSD
++license. It was taken from Bionic libc, used on Android.
++
++The AArch64 memcpy and memset code (src/string/aarch64/*) are
++Copyright © 1999-2019, Arm Limited.
++
++The implementation of DES for crypt (src/crypt/crypt_des.c) is
++Copyright © 1994 David Burren. It is licensed under a BSD license.
++
++The implementation of blowfish crypt (src/crypt/crypt_blowfish.c) was
++originally written by Solar Designer and placed into the public
++domain. The code also comes with a fallback permissive license for use
++in jurisdictions that may not recognize the public domain.
++
++The smoothsort implementation (src/stdlib/qsort.c) is Copyright © 2011
++Lynn Ochs and is licensed under an MIT-style license.
++
++The x86_64 port was written by Nicholas J. Kain and is licensed under
++the standard MIT terms.
++
++The mips and microblaze ports were originally written by Richard
++Pennington for use in the ellcc project. The original code was adapted
++by Rich Felker for build system and code conventions during upstream
++integration. It is licensed under the standard MIT terms.
++
++The mips64 port was contributed by Imagination Technologies and is
++licensed under the standard MIT terms.
++
++The powerpc port was also originally written by Richard Pennington,
++and later supplemented and integrated by John Spencer. It is licensed
++under the standard MIT terms.
++
++All other files which have no copyright comments are original works
++produced specifically for use as part of this library, written either
++by Rich Felker, the main author of the library, or by one or more
++contibutors listed above. Details on authorship of individual files
++can be found in the git version control history of the project. The
++omission of copyright and license comments in each file is in the
++interest of source tree size.
++
++In addition, permission is hereby granted for all public header files
++(include/* and arch/*/bits/*) and crt files intended to be linked into
++applications (crt/*, ldso/dlstart.c, and arch/*/crt_arch.h) to omit
++the copyright notice and permission notice otherwise required by the
++license, and to use these files without any requirement of
++attribution. These files include substantial contributions from:
++
++Bobby Bingham
++John Spencer
++Nicholas J. Kain
++Rich Felker
++Richard Pennington
++Stefan Kristiansson
++Szabolcs Nagy
++
++all of whom have explicitly granted such permission.
++
++This file previously contained text expressing a belief that most of
++the files covered by the above exception were sufficiently trivial not
++to be subject to copyright, resulting in confusion over whether it
++negated the permissions granted in the license. In the spirit of
++permissive licensing, and of not having licensing issues being an
++obstacle to adoption, that text has been removed.
+diff --git c/LICENSES/ponyc.txt i/LICENSES/ponyc.txt
+new file mode 100644
+index 0000000..97efbcd
+--- /dev/null
++++ i/LICENSES/ponyc.txt
+@@ -0,0 +1,23 @@
++Copyright (C) 2016-2020, The Pony Developers
++Copyright (c) 2014-2015, Causality Ltd.
++All rights reserved.
++
++Redistribution and use in source and binary forms, with or without
++modification, are permitted provided that the following conditions are met:
++
++1. Redistributions of source code must retain the above copyright notice, this
++   list of conditions and the following disclaimer.
++2. Redistributions in binary form must reproduce the above copyright notice,
++   this list of conditions and the following disclaimer in the documentation
++   and/or other materials provided with the distribution.
++
++THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
++ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
++WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
++DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
++ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
++(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
++LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
++ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
++(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
++SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+diff --git c/LICENSES/web_link.txt i/LICENSES/web_link.txt
+new file mode 100644
+index 0000000..cd29b89
+--- /dev/null
++++ i/LICENSES/web_link.txt
+@@ -0,0 +1,23 @@
++Copyright (C) 2026 The Pony Developers
++All rights reserved.
++
++Redistribution and use in source and binary forms, with or without
++modification, are permitted provided that the following conditions are met:
++
++1. Redistributions of source code must retain the above copyright notice, this
++   list of conditions and the following disclaimer.
++
++2. Redistributions in binary form must reproduce the above copyright notice,
++   this list of conditions and the following disclaimer in the documentation
++   and/or other materials provided with the distribution.
++
++THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
++DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
++FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
++DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
++SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
++CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
++OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
++OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+diff --git c/Makefile i/Makefile
+new file mode 100644
+index 0000000..4b10e05
+--- /dev/null
++++ i/Makefile
+@@ -0,0 +1,67 @@
++IMAGE := ghcr.io/ponylang/release-notes-bot-action
++NIGHTLY_IMAGE := ghcr.io/ponylang/nightly/release-notes-bot-action
++tag ?= $(shell cat VERSION)
++DOCKER_BUILD_ARGS ?=
++PONYC_FLAGS := -Dlibressl --static
++RELEASE_DIR := build/release
++LINUX_ARCHIVE := $(RELEASE_DIR)/release-notes-bot-action-x86-64-unknown-linux.tar.gz
++
++ifeq ($(shell uname -m),x86_64)
++PONYC_FLAGS += --cpu x86-64
++endif
++
++all: build
++
++build:
++	docker build --pull $(DOCKER_BUILD_ARGS) -t "$(IMAGE):$(tag)" .
++
++test-image:
++	docker build --pull $(DOCKER_BUILD_ARGS) --target test .
++
++package-linux: build
++	test "$$(docker image inspect --format '{{ .Os }}/{{ .Architecture }}' "$(IMAGE):$(tag)")" = linux/amd64
++	mkdir -p "$(RELEASE_DIR)/$(tag)/LICENSES"
++	container=$$(docker create "$(IMAGE):$(tag)") && \
++	  trap 'docker rm "$$container" >/dev/null' EXIT && \
++	  docker cp "$$container:/usr/local/bin/release-notes-bot" "$(RELEASE_DIR)/$(tag)/release-notes-bot"
++	headers=$$(readelf -l "$(RELEASE_DIR)/$(tag)/release-notes-bot") && \
++	  ! printf '%s\n' "$$headers" | grep -q 'INTERP'
++	"$(RELEASE_DIR)/$(tag)/release-notes-bot" --ponyhelp >/dev/null
++	cp LICENSE "$(RELEASE_DIR)/$(tag)/LICENSE"
++	cp -R LICENSES/. "$(RELEASE_DIR)/$(tag)/LICENSES/"
++	tar -C "$(RELEASE_DIR)" -czf "$(LINUX_ARCHIVE)" "$(tag)/release-notes-bot" "$(tag)/LICENSE" "$(tag)/LICENSES"
++	digest=$$(sha512sum "$(LINUX_ARCHIVE)") && \
++	  printf '%s\n' "$${digest%% *}" > "$(LINUX_ARCHIVE).sha512"
++
++push: build
++	docker tag "$(IMAGE):$(tag)" "$(IMAGE):latest"
++	docker push "$(IMAGE):$(tag)"
++	docker push "$(IMAGE):latest"
++
++push-nightly: nightly_tag := $(shell date -u +%Y%m%d)
++push-nightly:
++	$(MAKE) build IMAGE="$(NIGHTLY_IMAGE)" tag="$(nightly_tag)"
++	docker push "$(NIGHTLY_IMAGE):$(nightly_tag)"
++
++deps:
++	corral fetch
++
++binary: deps
++	corral run -- ponyc $(PONYC_FLAGS) -o build release-notes-bot
++
++test: deps
++	corral run -- ponyc --debug $(PONYC_FLAGS) -Dnotes_tests -o build/test release-notes-bot
++	build/test/release-notes-bot --sequential
++
++lint: deps
++	corral run -- pony-lint release-notes-bot
++
++.PHONY: all build push push-nightly deps binary test lint test-image package-linux
++
++.PHONY: integration
++integration: package-linux
++	docker build -f tests/Dockerfile -t release-notes-bot-integration .
++	docker run --rm --network none \
++	  --add-host api.github.com:127.0.0.1 --add-host github.com:127.0.0.1 \
++	  -v "$(CURDIR)/$(RELEASE_DIR)/$(tag)/release-notes-bot:/usr/local/bin/release-notes-bot:ro" \
++	  release-notes-bot-integration
+diff --git c/action.yml i/action.yml
+new file mode 100644
+index 0000000..4dd733d
+--- /dev/null
++++ i/action.yml
+@@ -0,0 +1,13 @@
++description: Updates release notes if a release notes addition file is present in
++  an associated PR.
++inputs:
++  GIT_USER_EMAIL:
++    description: Email to associate with commits
++    required: true
++  GIT_USER_NAME:
++    description: Name to associate with commits
++    required: true
++name: Release Notes Bot
++runs:
++  image: Dockerfile
++  using: docker
+diff --git c/corral.json i/corral.json
+new file mode 100644
+index 0000000..9164658
+--- /dev/null
++++ i/corral.json
+@@ -0,0 +1,21 @@
++{
++  "packages": [],
++  "deps": [
++    {
++      "locator": "github.com/ponylang/github_rest_api.git",
++      "version": "771283b17cc42152e857f857ecedaffc6a064bc5"
++    },
++    {
++      "locator": "github.com/ponylang/git.git",
++      "version": "4537a34de445e3da7d79a9d3218e5a3e5308f4b8"
++    }
++  ],
++  "info": {
++    "description": "",
++    "homepage": "",
++    "license": "",
++    "documentation_url": "",
++    "version": "",
++    "name": ""
++  }
++}
+diff --git c/lock.json i/lock.json
+new file mode 100644
+index 0000000..c26b187
+--- /dev/null
++++ i/lock.json
+@@ -0,0 +1,20 @@
++{
++  "locks": [
++    {
++      "locator": "github.com/ponylang/github_rest_api.git",
++      "revision": "771283b17cc42152e857f857ecedaffc6a064bc5"
++    },
++    {
++      "locator": "github.com/ponylang/git.git",
++      "revision": "4537a34de445e3da7d79a9d3218e5a3e5308f4b8"
++    },
++    {
++      "locator": ".",
++      "revision": "main"
++    },
++    {
++      "locator": "github.com/ponylang/web_link.git",
++      "revision": "0.2.0"
++    }
++  ]
++}
+diff --git c/release-notes-bot/_change.pony i/release-notes-bot/_change.pony
+new file mode 100644
+index 0000000..ba0662d
+--- /dev/null
++++ i/release-notes-bot/_change.pony
+@@ -0,0 +1,102 @@
++use git = "git"
++
++primitive _ChangelogLabel
++  fun apply(name: String): Bool =>
++    (name == "changelog - added") or (name == "changelog - changed") or
++      (name == "changelog - fixed")
++
++primitive _NotePath
++  fun apply(path: String): Bool =>
++    if not path.at(".release-notes/") then return false end
++    try
++      let name = path.trim(path.rfind("/")?.usize() + 1)
++      if (name == "") or (name == "next-release.md") then return false end
++      if not name.at(".md", -3) then return true end
++      var dots: USize = 0
++      var digit = false
++      for ch in name.trim(0, name.size() - 3).runes() do
++        if (ch >= '0') and (ch <= '9') then
++          digit = true
++        elseif (ch == '.') and digit then
++          dots = dots + 1
++          digit = false
++        else
++          return true
++        end
++      end
++      (dots != 2) or not digit
++    else
++      false
++    end
++
++primitive _NoteText
++  fun apply(bytes: String): String ? =>
++    var pos: USize = 0
++    while pos < bytes.size() do
++      (let ch, let len) = bytes.utf32(pos.isize())?
++      if (ch == 0xFFFD) and (len == 1) then error end
++      pos = pos + len.usize()
++    end
++    recover val
++      let text = bytes.clone()
++      text .> replace("\r\n", "\n") .> replace("\r", "\n")
++      // Match the whitespace that Python's str.rstrip removes.
++      text.rstrip(
++        " \t\n\v\f\r\x1c\x1d\x1e\x1f\u0085\u00a0\u1680\u2000\u2001" +
++        "\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a" +
++        "\u2028\u2029\u202f\u205f\u3000")
++      text
++    end
++
++class val _Change
++  let _number: I64
++  let _publish: Bool
++  let _paths: Array[String] val
++
++  new val create(number: I64, publish: Bool, paths: Array[String] val) =>
++    _number = number
++    _publish = publish
++    _paths = paths
++
++  fun apply(snapshot: git.Snapshot, author: git.Signature)
++    : (git.Update | git.GitError)
++  =>
++    let edits = Array[git.Edit]
++    for path in _paths.values() do edits.push(git.Remove(path)) end
++    let suffix: String = _number.string() + "\n"
++    if not _publish then
++      return snapshot.edit(
++        edits, author, "Remove release notes from changelog labelless PR #" +
++        suffix)
++    end
++
++    let destination = ".release-notes/next-release.md"
++    let out = recover iso String end
++    let limit: USize = 67_108_864
++    var left = limit
++    try
++      match \exhaustive\ snapshot.file(destination)
++      | let old: String =>
++        left = left -? old.size()
++        out.append(old)
++      | git.MissingPath => None
++      | let err: git.GitError => return err
++      end
++      for path in _paths.values() do
++        match \exhaustive\ snapshot.file(path)
++        | let bytes: String =>
++          // Several paths can refer to the same blob.
++          left = left -? bytes.size()
++          let note = _NoteText(bytes)?
++          if (note.size() + 2) > (limit - out.size()) then
++            return git.InvalidRequest
++          end
++          out .> append(note) .> append("\n\n")
++        | let err: git.GitError => return err
++        end
++      end
++    else
++      return git.InvalidRequest
++    end
++    edits.push(git.Put(destination, consume out))
++    snapshot.edit(edits, author, "Update release notes for PR #" + suffix)
+diff --git c/release-notes-bot/_event.pony i/release-notes-bot/_event.pony
+new file mode 100644
+index 0000000..71b4fe8
+--- /dev/null
++++ i/release-notes-bot/_event.pony
+@@ -0,0 +1,34 @@
++use "json"
++use git = "git"
++
++class val _Event
++  let owner: String
++  let repo: String
++  let sha: String
++  let branch: String
++  let commits: Array[String] val
++
++  new val parse(data: String) ? =>
++    let event = JSONNav(JSONParser.parse(data) as JSONValue)
++    let parts = event("repository")("full_name").as_string()?.split_by("/")
++    if parts.size() != 2 then error end
++    owner = parts(0)?
++    repo = parts(1)?
++    let head = event("head_commit")
++    sha = git.ObjectId.from_hex(head("id").as_string()?)?.hex
++    let ids = recover iso Array[String] end
++    for item in event("commits").as_array()?.values() do
++      ids.push(git.ObjectId.from_hex(JSONNav(item)("id").as_string()?)?.hex)
++    end
++    commits = consume ids
++    let reference = event("ref").as_string()?
++    branch =
++      if reference.at("refs/heads/") then
++        reference.trim("refs/heads/".size())
++      else
++        reference
++      end
++    if (owner == "") or (repo == "") or (branch == "") then error end
++
++  fun matches(base: String, merged_at: (String | None)): Bool =>
++    (base == branch) and (merged_at isnt None)
+diff --git c/release-notes-bot/_lookup.pony i/release-notes-bot/_lookup.pony
+new file mode 100644
+index 0000000..3f13b5f
+--- /dev/null
++++ i/release-notes-bot/_lookup.pony
+@@ -0,0 +1,106 @@
++use "cli"
++use "files"
++use "promises"
++use "time"
++use gh = "github_rest_api"
++use req = "github_rest_api/request"
++use git = "git"
++use https = "git/https"
++
++type _Page is (gh.PaginatedList[gh.PullRequest] | req.RequestError)
++
++class val _Lookup
++  let _env: Env
++  let _event: _Event
++  let _creds: req.Credentials
++  let _roots: FilePath
++  let _paths: Array[String] val
++
++  new val create(
++    env: Env,
++    event: _Event,
++    creds: req.Credentials,
++    roots: FilePath,
++    paths: Array[String] val)
++  =>
++    _env = env
++    _event = event
++    _creds = creds
++    _roots = roots
++    _paths = paths
++
++  fun val start(misses: U64 = 0, failures: U64 = 0) =>
++    gh.GetCommitPullRequests(_event.owner, _event.repo, _event.sha, _creds)
++      .next[None](this~_page(misses, failures))
++
++  fun val _page(misses: U64, failures: U64, result: _Page) =>
++    match \exhaustive\ result
++    | let page: gh.PaginatedList[gh.PullRequest] =>
++      for pr in page.results.values() do
++        if _event.matches(pr.base.reference, pr.merged_at) then
++          _found(pr)
++          return
++        end
++      end
++      match page.next_page()
++      | let next: Promise[_Page] =>
++        next.next[None](this~_page(misses, failures))
++      else
++        if misses < 2 then
++          _After(
++            _env,
++            "No merged PR yet.",
++            15 * (misses + 1),
++            {()(lookup = this) => lookup.start(misses + 1) } val)
++        else
++          _Fail(_env, "The push adds release notes but has no merged PR.")
++        end
++      end
++    | let err: req.RequestError =>
++      match _Retry.lookup(err, failures, Time.now()._1)
++      | let seconds: U64 =>
++        _After(
++          _env,
++          "GitHub request failed.",
++          seconds,
++          {()(lookup = this) => lookup.start(misses, failures + 1) } val)
++      else
++        let reason =
++          match err
++          | let redirect: req.RedirectRefused => "Redirect refused."
++          else err.message()
++          end
++        _Fail(_env, "Cannot list PRs for " + _event.sha + ". " + reason)
++      end
++    end
++
++  fun _found(pr: gh.PullRequest) =>
++    var keep = false
++    for label in pr.labels.values() do
++      if _ChangelogLabel(label.name) then keep = true end
++    end
++    let change = _Change(pr.number, keep, _paths)
++
++    let vars = EnvVars(_env.vars)
++    let author =
++      try
++        git.Signature(
++          vars("INPUT_GIT_USER_NAME")?,
++          vars("INPUT_GIT_USER_EMAIL")?,
++          Time.now()._1.u64())?
++      else
++        _Fail(_env, "Check INPUT_GIT_USER_NAME and INPUT_GIT_USER_EMAIL.")
++        return
++      end
++    try
++      let token = _creds.token as req.GitHubToken
++      let basic = https.Basic("x-access-token", token())?
++      let path: String = "/" + _event.owner + "/" + _event.repo + ".git"
++      let server =
++        https.Server(
++          _creds.auth, "github.com", path
++          where credentials = basic, roots = _roots)?
++      _Writer(_env, server, "refs/heads/" + _event.branch, author, change)
++    else
++      _Fail(_env, "Cannot configure Git HTTPS for the repository.")
++    end
+diff --git c/release-notes-bot/_retry.pony i/release-notes-bot/_retry.pony
+new file mode 100644
+index 0000000..ee2318f
+--- /dev/null
++++ i/release-notes-bot/_retry.pony
+@@ -0,0 +1,52 @@
++use "time"
++use req = "github_rest_api/request"
++use git = "git"
++use https = "git/https"
++
++primitive _Retry
++  fun lookup(err: req.RequestError, failures: U64, now: I64): (U64 | None) =>
++    if failures >= 5 then return None end
++    let delay = U64(60) << failures
++    match err
++    | let limited: req.RateLimited =>
++      match limited.retry_at()
++      | let deadline: I64 if deadline > now =>
++        let wait = deadline.u64() - now.u64()
++        if wait > (U64.max_value() / 1_000_000_000) then return None end
++        delay.max(wait)
++      else
++        delay
++      end
++    | let failed: req.ConnectionFailed
++    | req.RequestNotSent | req.ConnectionClosedEarly | req.RequestTimedOut =>
++      delay
++    end
++
++  fun write(err: https.Failure, failures: U64): (U64 | None) =>
++    if failures >= 5 then return None end
++    match err
++    | git.StaleRef | git.Rejected | https.TransportError =>
++      U64(10) << failures
++    | let status: https.Status =>
++      if (status.code < 500) and (status.code != 429) then return None end
++      U64(10) << failures
++    end
++
++  fun verify(result: (Bool | git.GitError), depth: U16): (Bool | U16) =>
++    match result
++    | true => true
++    | git.MissingObject if depth < 64 => depth * 2
++    else false
++    end
++
++primitive _After
++  fun apply(env: Env, reason: String, seconds: U64, run: {()} val) =>
++    env.out.print(reason + " Retrying in " + seconds.string() + "s.")
++    let notify =
++      object iso is TimerNotify
++        let _run: {()} val = run
++        fun ref apply(timer: Timer, count: U64): Bool =>
++          _run()
++          false
++      end
++    Timers()(Timer(consume notify, seconds * 1_000_000_000))
+diff --git c/release-notes-bot/_scan.pony i/release-notes-bot/_scan.pony
+new file mode 100644
+index 0000000..a91d113
+--- /dev/null
++++ i/release-notes-bot/_scan.pony
+@@ -0,0 +1,94 @@
++use "collections"
++use "files"
++use "promises"
++use "time"
++use gh = "github_rest_api"
++use req = "github_rest_api/request"
++
++type _FilePage is (gh.PaginatedList[gh.CommitFile] | req.RequestError)
++
++actor _Scan
++  let _env: Env
++  let _event: _Event
++  let _creds: req.Credentials
++  let _roots: FilePath
++  let _seen: Set[String] = Set[String]
++  var _paths: Array[String] iso = recover iso Array[String] end
++  var _index: USize = 0
++
++  new create(
++    env: Env,
++    event: _Event,
++    creds: req.Credentials,
++    roots: FilePath)
++  =>
++    _env = env
++    _event = event
++    _creds = creds
++    _roots = roots
++    _next(0)
++
++  be _next(failures: U64) =>
++    if _index == _event.commits.size() then
++      let paths: Array[String] val = _paths = recover iso Array[String] end
++      if paths.size() == 0 then
++        _env.out.print("No new release notes.")
++      else
++        _Lookup(_env, _event, _creds, _roots, paths).start()
++      end
++      return
++    end
++    try
++      let sha = _event.commits(_index)?
++      let scan: _Scan tag = this
++      gh.GetCommit(_event.owner, _event.repo, sha, _creds)
++        .next[None](scan~_commit(sha, failures))
++    else
++      _Fail(_env, "Cannot read the commit ID.")
++    end
++
++  be _commit(sha: String, failures: U64, result: gh.CommitOrError) =>
++    match \exhaustive\ result
++    | let commit: gh.Commit =>
++      if commit.sha != sha then
++        _Fail(_env, "GitHub returned a different commit.")
++        return
++      end
++      _page(failures, commit.files)
++    | let err: req.RequestError => _retry(failures, err)
++    end
++
++  be _page(failures: U64, result: _FilePage) =>
++    match \exhaustive\ result
++    | let page: gh.PaginatedList[gh.CommitFile] =>
++      for file in page.results.values() do
++        let path = file.filename
++        if (file.status == "added") and _NotePath(path) and
++          not _seen.contains(path)
++        then
++          _seen.set(path)
++          _paths.push(path)
++        end
++      end
++      match page.next_page()
++      | let next: Promise[_FilePage] =>
++        let scan: _Scan tag = this
++        next.next[None](scan~_page(failures))
++      else
++        _index = _index + 1
++        _next(0)
++      end
++    | let err: req.RequestError => _retry(failures, err)
++    end
++
++  fun _retry(failures: U64, err: req.RequestError) =>
++    match _Retry.lookup(err, failures, Time.now()._1)
++    | let seconds: U64 =>
++      _After(
++        _env,
++        "Cannot list files for the commit.",
++        seconds,
++        {()(scan: _Scan tag = this) => scan._next(failures + 1) } val)
++    else
++      _Fail(_env, "Cannot list files for the commit.")
++    end
+diff --git c/release-notes-bot/_test.pony i/release-notes-bot/_test.pony
+new file mode 100644
+index 0000000..105292d
+--- /dev/null
++++ i/release-notes-bot/_test.pony
+@@ -0,0 +1,115 @@
++use "pony_test"
++use "net"
++use https = "git/https"
++use git = "git"
++use req = "github_rest_api/request"
++
++primitive \nodoc\ _Tests is TestList
++  fun tag tests(test: PonyTest) =>
++    test(_TestEvent)
++    test(_TestPaths)
++    test(_TestText)
++    test(_TestRetry)
++
++class \nodoc\ iso _TestEvent is UnitTest
++  fun name(): String => "notes/push"
++
++  fun apply(h: TestHelper) ? =>
++    let event =
++      _Event.parse(
++        """
++        {
++          "repository": {"full_name": "ponylang/action-testing"},
++          "ref": "refs/heads/test/port",
++          "commits": [{"id": "68bddfd854b8eec2da96054d37ec18b00700acea"}],
++          "head_commit": {
++            "id": "68bddfd854b8eec2da96054d37ec18b00700acea",
++            "message": "Foo (#197)\n\nDetails"
++          }
++        }
++        """)?
++    h.assert_eq[String]("ponylang", event.owner)
++    h.assert_eq[String]("action-testing", event.repo)
++    h.assert_eq[String]("68bddfd854b8eec2da96054d37ec18b00700acea", event.sha)
++    h.assert_eq[String](event.sha, event.commits(0)?)
++    h.assert_false(event.matches("main", "2026-04-05"))
++    h.assert_false(event.matches("test/port", None))
++    h.assert_true(event.matches("test/port", "2026-04-05"))
++    h.assert_error({()? => _Event.parse("{}")? })
++    let tagged = _Event.parse(_PushJSON("refs/tags/1.0.0"))?
++    h.assert_eq[String]("refs/tags/1.0.0", tagged.branch)
++    h.assert_error({()? => _Event.parse(_PushJSON("refs/heads/"))? })
++    h.assert_error({()? => _Event.parse(_PushJSON("main", "bad"))? })
++    let malformed = _PushJSON("main", event.sha, "a/b/c")
++    h.assert_error({()? => _Event.parse(malformed)? })
++
++primitive \nodoc\ _PushJSON
++  fun apply(
++    reference: String,
++    sha: String = "68bddfd854b8eec2da96054d37ec18b00700acea",
++    name': String = "a/b")
++    : String
++  =>
++    "{\"ref\":\"" + reference + "\",\"repository\":{\"full_name\":\"" + name' +
++      "\"},\"head_commit\":{\"id\":\"" + sha + "\"},\"commits\":[]}"
++
++class \nodoc\ iso _TestPaths is UnitTest
++  fun name(): String => "notes/paths"
++
++  fun apply(h: TestHelper) =>
++    for name' in
++      [ "nested/note.md"; "1.2.md"; "0.4.1-rc.md"; "note"; ".md"
++        "0.5.6.md.extra"; "a.b.c.md"; "1..3.md"; "01.2.3.4.md" ].values()
++    do
++      h.assert_true(_NotePath(".release-notes/" + name'))
++    end
++    for path in
++      [ "next-release.md"; ".release-notes/next-release.md"
++        ".release-notes/sub/00.12.03.md"; ".release-notes/1.0.0.md"
++        ".release-notes/x/next-release.md"; ".release-notes2/note.md"
++        "docs/.release-notes/note.md" ].values()
++    do
++      h.assert_false(_NotePath(path))
++    end
++    h.assert_true(_ChangelogLabel("changelog - fixed"))
++    h.assert_true(_ChangelogLabel("changelog - changed"))
++    h.assert_true(_ChangelogLabel("changelog - added"))
++    h.assert_false(_ChangelogLabel("changelog - removed"))
++
++class \nodoc\ iso _TestText is UnitTest
++  fun name(): String => "notes/text"
++
++  fun apply(h: TestHelper) ? =>
++    h.assert_eq[String]("  a\nb\nc", _NoteText("  a\r\nb\rc \t\n\u3000")?)
++    h.assert_eq[String]("", _NoteText("\n\t\f\u00a0")?)
++    h.assert_eq[String]("é\ufffd", _NoteText("é\ufffd\n\n")?)
++    h.assert_eq[String]("ÿ", "\xff")
++    let invalid: String = recover val String .> push(0xff) end
++    h.assert_error({()? => _NoteText(invalid)? })
++
++class \nodoc\ iso _TestRetry is UnitTest
++  fun name(): String => "notes/retries"
++
++  fun apply(h: TestHelper) ? =>
++    let closed = req.ConnectionClosedEarly
++    h.assert_eq[U64](60, _Retry.lookup(req.RequestNotSent, 0, 0) as U64)
++    h.assert_eq[U64](960, _Retry.lookup(req.RequestTimedOut, 4, 0) as U64)
++    h.assert_is[None](None, _Retry.lookup(closed, 5, 0) as None)
++    h.assert_is[None](None, _Retry.lookup(req.InvalidJSON, 0, 0) as None)
++    let failed = req.ConnectionFailed(ConnectionFailedTimeout)
++    let limit = req.RateLimited(429, "", 3_700)
++    let huge = req.RateLimited(403, "", I64.max_value())
++    h.assert_eq[U64](60, _Retry.lookup(closed, 0, 0) as U64)
++    h.assert_eq[U64](120, _Retry.lookup(failed, 1, 0) as U64)
++    h.assert_eq[U64](3_600, _Retry.lookup(limit, 0, 100) as U64)
++    h.assert_eq[U64](60, _Retry.lookup(limit, 0, 3_699) as U64)
++    h.assert_is[None](None, _Retry.lookup(huge, 0, 0) as None)
++    h.assert_eq[U64](10, _Retry.write(https.TransportError, 0) as U64)
++    h.assert_eq[U64](10, _Retry.write(git.StaleRef, 0) as U64)
++    h.assert_eq[U64](160, _Retry.write(git.Rejected, 4) as U64)
++    h.assert_is[None](None, _Retry.write(git.Rejected, 5) as None)
++    h.assert_is[None](None, _Retry.write(git.UnknownOutcome, 0) as None)
++    h.assert_eq[U16](4, _Retry.verify(git.MissingObject, 2) as U16)
++    h.assert_true(_Retry.verify(true, 4) as Bool)
++    h.assert_false(_Retry.verify(false, 4) as Bool)
++    h.assert_false(_Retry.verify(git.MissingObject, 64) as Bool)
+diff --git c/release-notes-bot/_writer.pony i/release-notes-bot/_writer.pony
+new file mode 100644
+index 0000000..b176e94
+--- /dev/null
++++ i/release-notes-bot/_writer.pony
+@@ -0,0 +1,97 @@
++use git = "git"
++use https = "git/https"
++
++type _Fetch is (git.Snapshot | https.Failure)
++type _Push is (None | https.Failure)
++
++actor _Writer
++  let _env: Env
++  let _server: https.Server
++  let _branch: String
++  let _author: git.Signature
++  let _change: _Change
++
++  new create(
++    env: Env,
++    server: https.Server,
++    branch: String,
++    author: git.Signature,
++    change: _Change)
++  =>
++    _env = env
++    _server = server
++    _branch = branch
++    _author = author
++    _change = change
++    _fetch(0)
++
++  be _fetch(failures: U64) =>
++    let writer: _Writer tag = this
++    _server.fetch(_branch, writer~_prepare(failures) where depth = 1)
++
++  be _prepare(failures: U64, result: _Fetch) =>
++    let snapshot =
++      match \exhaustive\ result
++      | let s: git.Snapshot => s
++      | let err: https.Failure =>
++        _retry(err, failures)
++        return
++      end
++    match \exhaustive\ _change(snapshot, _author)
++    | let update: git.Update =>
++      match update.new_id
++      | let id: git.ObjectId =>
++        let writer: _Writer tag = this
++        _server.push(update, writer~_pushed(failures, id))
++      else
++        _Fail(_env, "The release notes edit produced no commit.")
++      end
++    | let err: git.GitError => _Fail(_env, "Cannot commit. " + err.string())
++    end
++
++  be _pushed(failures: U64, id: git.ObjectId, result: _Push) =>
++    match \exhaustive\ result
++    | None => _env.out.print("Pushed " + id.hex)
++    | git.UnknownOutcome =>
++      _env.out.print("Checking whether the branch contains " + id.hex)
++      _verify(id, 2)
++    | let err: https.Failure => _retry(err, failures)
++    end
++
++  fun _retry(err: https.Failure, failures: U64) =>
++    match _Retry.write(err, failures)
++    | let seconds: U64 =>
++      _After(
++        _env,
++        err.string(),
++        seconds,
++        {()(writer: _Writer tag = this) => writer._fetch(failures + 1) } val)
++    else
++      _Fail(_env, "Cannot update the branch. " + err.string())
++    end
++
++  fun _verify(id: git.ObjectId, depth: U16) =>
++    let writer: _Writer tag = this
++    _server.fetch(_branch, writer~_verified(id, depth), depth)
++
++  be _verified(id: git.ObjectId, depth: U16, result: _Fetch) =>
++    match \exhaustive\ result
++    | let snapshot: git.Snapshot =>
++      let found = snapshot.includes(id)
++      match \exhaustive\ _Retry.verify(found, depth)
++      | true =>
++        _env.out.print("Confirmed " + id.hex)
++        return
++      | let more: U16 =>
++        _verify(id, more)
++        return
++      | false =>
++        match found
++        | let err: git.GitError => _env.err.print(err.string())
++        else _env.err.print("The commit was absent from the branch history.")
++        end
++      end
++    | let err: https.Failure => _env.err.print(err.string())
++    end
++    // Even a complete negative search can race a push still in flight.
++    _Fail(_env, "Check for " + id.hex + " before rerunning the action.")
+diff --git c/release-notes-bot/main.pony i/release-notes-bot/main.pony
+new file mode 100644
+index 0000000..6d9a036
+--- /dev/null
++++ i/release-notes-bot/main.pony
+@@ -0,0 +1,73 @@
++use "cli"
++use "files"
++use "net"
++use "pony_test"
++use req = "github_rest_api/request"
++
++actor Main
++  """
++  Update release notes for a GitHub push event.
++  """
++  new create(env: Env) =>
++    """
++    Read the event and look for the merged pull request.
++    """
++    ifdef "notes_tests" then
++      PonyTest(env, _Tests)
++    else
++      let vars = EnvVars(env.vars)
++      let token =
++        try req.MakeGitHubToken(vars("API_CREDENTIALS")?) as req.GitHubToken
++        else
++          _Fail(env, "Set API_CREDENTIALS to a GitHub token.")
++          return
++        end
++      let auth = FileAuth(env.root)
++      let event =
++        try
++          let file = File.open(FilePath(auth, vars("GITHUB_EVENT_PATH")?))
++          if file.errno() isnt FileOK then error end
++          let data: String val = file.read_string(file.size())
++          let status = file.errno()
++          file.dispose()
++          if status isnt FileOK then error end
++          _Event.parse(data)?
++        else
++          _Fail(env, "Cannot read a push from GITHUB_EVENT_PATH.")
++          return
++        end
++
++      try
++        let roots =
++          try FilePath(auth, vars("SSL_CERT_FILE")?)
++          else _SystemRoots(auth)?
++          end
++        let ssl =
++          recover val
++            SSLContext .> set_client_verify(true) .> set_authority(roots)?
++          end
++        let creds = req.Credentials(TCPConnectAuth(env.root), token, ssl)
++        _Scan(env, event, creds, roots)
++      else
++        _Fail(env, "Cannot load the TLS certificate bundle.")
++      end
++    end
++
++primitive _SystemRoots
++  fun apply(auth: FileAuth): FilePath ? =>
++    for path in
++      [ "/etc/ssl/certs/ca-certificates.crt"
++        "/etc/pki/tls/certs/ca-bundle.crt"
++        "/etc/ssl/cert.pem" ].values()
++    do
++      try
++        let file = FilePath(auth, path).canonical()?
++        if FileInfo(file)?.file then return file end
++      end
++    end
++    error
++
++primitive _Fail
++  fun apply(env: Env, message: String) =>
++    env.err.print(message)
++    env.exitcode(1)
+diff --git c/release-notes-bot/release_notes_bot.pony i/release-notes-bot/release_notes_bot.pony
+new file mode 100644
+index 0000000..27cb816
+--- /dev/null
++++ i/release-notes-bot/release_notes_bot.pony
+@@ -0,0 +1,8 @@
++"""
++Collect new release notes for a merged pull request.
++
++For a push that adds note files, the bot looks up the merged pull request
++on the pushed branch. It appends the notes to the next release when the
++pull request has a changelog label. It removes the source files in either
++case. The bot makes one Git commit for the entire update.
++"""

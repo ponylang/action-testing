@@ -1,0 +1,23 @@
+name: Test the Pony release notes bot
+on:
+  push:
+    branches: [test-pony-release-notes-20261229]
+permissions:
+  contents: write
+  packages: read
+  pull-requests: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - run: git apply --directory=candidate candidate.patch
+      - name: Run candidate
+        uses: ./candidate
+        env:
+          API_CREDENTIALS: ${{ github.token }}
+        with:
+          GIT_USER_NAME: Ponylang Main Bot
+          GIT_USER_EMAIL: ponylang.main@gmail.com
