@@ -1,0 +1,46 @@
+name: Check release note ownership
+on:
+  push:
+    branches: [test-note-ownership-20261229]
+permissions:
+  contents: write
+  pull-requests: read
+  packages: read
+jobs:
+  collect:
+    if: contains(github.event.head_commit.message, 'Exercise link collection')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.0.2
+      - name: Collect the linked note
+        uses: ponylang/release-notes-bot-action@f0d02bd7976f0d82a56e4ac55e901e228eb49126
+        env:
+          API_CREDENTIALS: ${{ github.token }}
+        with:
+          GIT_USER_NAME: Ponylang Main Bot
+          GIT_USER_EMAIL: ponylang.main@gmail.com
+      - name: Verify collection and restore the link in a new commit
+        run: |
+          git pull --ff-only origin "$GITHUB_REF_NAME"
+          test ! -L .release-notes/owned.md
+          test -f fixture-note.txt
+          test "$(grep -cx 'Ownership fixture 20261229' .release-notes/next-release.md)" = 1
+          ln -s ../fixture-note.txt .release-notes/owned.md
+          git add .release-notes/owned.md
+          git -c user.name="Ponylang Main Bot" -c user.email="ponylang.main@gmail.com" commit -m "Restore the same link"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+      - name: Reprocess the original push
+        id: rerun
+        continue-on-error: true
+        uses: ponylang/release-notes-bot-action@f0d02bd7976f0d82a56e4ac55e901e228eb49126
+        env:
+          API_CREDENTIALS: ${{ github.token }}
+        with:
+          GIT_USER_NAME: Ponylang Main Bot
+          GIT_USER_EMAIL: ponylang.main@gmail.com
+      - name: Verify refusal and unchanged branch
+        run: |
+          test "${{ steps.rerun.outcome }}" = failure
+          git fetch origin "$GITHUB_REF_NAME"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
+          test -L .release-notes/owned.md
