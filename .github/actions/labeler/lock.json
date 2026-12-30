@@ -1,0 +1,16 @@
+{
+  "locks": [
+    {
+      "locator": "github.com/ponylang/github_rest_api.git",
+      "revision": "6c5d78f4e83b784fd538287a0d41e5bef477c0df"
+    },
+    {
+      "locator": ".",
+      "revision": "main"
+    },
+    {
+      "locator": "github.com/ponylang/web_link.git",
+      "revision": "0.2.0"
+    }
+  ]
+}

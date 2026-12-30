@@ -1,0 +1,19 @@
+name: GitHub Labeler
+description: Add or remove labels on the issue or pull request in a GitHub event.
+inputs:
+  repo-token:
+    description: GitHub token with permission to change labels on the target.
+    default: ${{ github.token }}
+  add-labels:
+    description: Comma-separated label names to add.
+    default: ''
+  remove-labels:
+    description: Comma-separated label names to remove. Removal takes precedence.
+    default: ''
+runs:
+  using: docker
+  image: Dockerfile
+  env:
+    LABELER_TOKEN: ${{ inputs.repo-token }}
+    LABELER_ADD: ${{ inputs.add-labels }}
+    LABELER_REMOVE: ${{ inputs.remove-labels }}

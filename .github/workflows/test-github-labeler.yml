@@ -1,0 +1,34 @@
+name: Test GitHub Labeler
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  labels:
+    if: github.head_ref == 'test-github-labeler-6960' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.number }}
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/labeler
+        with:
+          add-labels: documentation, help wanted
+      - run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' > "$RUNNER_TEMP/labels"
+          grep -Fx documentation "$RUNNER_TEMP/labels"
+          grep -Fx 'help wanted' "$RUNNER_TEMP/labels"
+      - uses: ./.github/actions/labeler
+        with:
+          repo-token: ${{ github.token }}
+          remove-labels: help wanted
+      - uses: ./.github/actions/labeler
+        with:
+          remove-labels: help wanted
+      - run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' > "$RUNNER_TEMP/labels"
+          grep -Fx documentation "$RUNNER_TEMP/labels"
+          if grep -Fx 'help wanted' "$RUNNER_TEMP/labels"; then exit 1; fi
